@@ -59,6 +59,18 @@ public class CareLinkDataProcessor {
 
         if (recentData.sgs == null) UserError.Log.d(TAG, "SGs is null!");
 
+        // Diagnostics: which device family CareLink reports and what insulin data it contains
+        int insulinMarkers = 0;
+        if (recentData.markers != null) {
+            for (Marker m : recentData.markers) {
+                if (m != null && Marker.MARKER_TYPE_INSULIN.equals(m.type)) insulinMarkers++;
+            }
+        }
+        UserError.Log.d(TAG, "Device family: " + recentData.getDeviceFamily()
+                + ", markers: " + (recentData.markers == null ? "null" : recentData.markers.size())
+                + ", insulin markers: " + insulinMarkers
+                + ", active insulin: " + (recentData.activeInsulin == null ? "null" : recentData.activeInsulin.amount));
+
         //SKIP DATA processing if NO PUMP CONNECTION (time shift seems to be different in this case, needs further analysis)
         if (recentData.isNGP() && !recentData.pumpCommunicationState) {
             UserError.Log.d(TAG, "Not connected to pump => time can be wrong, leave processing!");
@@ -177,8 +189,8 @@ public class CareLinkDataProcessor {
                     } else if ((marker.type.equals(Marker.MARKER_TYPE_INSULIN) && Pref.getBooleanDefaultFalse("clfollow_download_boluses"))
                             || (marker.type.equals(Marker.MARKER_TYPE_MEAL) && Pref.getBooleanDefaultFalse("clfollow_download_meals"))) {
 
-                        //insulin, meal only for pumps and cgm (cgm = currently only Simplera, no value in case of Guardian CGM)
-                        if (recentData.isNGP() || recentData.isCGM()) {
+                        //insulin, meal only for pumps and cgm (cgm = Simplera, cc = MiniMed Go / Instinct; no value in case of Guardian CGM)
+                        if (recentData.isNGP() || recentData.isCGM() || recentData.isCC()) {
 
                             Treatments t;
                             double carbs = 0;
@@ -223,14 +235,22 @@ public class CareLinkDataProcessor {
         }
 
         //PUMP INFO (Pump Status)
-        if (recentData.isNGP() || recentData.isCC()) {
+        if (recentData.isNGP()) {
             PumpStatus.setReservoir(recentData.reservoirRemainingUnits);
             PumpStatus.setBattery(recentData.getDeviceBatteryLevel());
-            if (recentData.activeInsulin != null)
+            if (recentData.activeInsulin != null && recentData.activeInsulin.amount != null)
+                PumpStatus.setBolusIoB(recentData.activeInsulin.amount);
+            PumpStatus.syncUpdate();
+        } else if (recentData.isCC() || recentData.isCGM()) {
+            // MiniMed Go / Simplera app (e.g. with InPen): there may be no pump,
+            // but CareLink still reports active insulin. Show pump values only when present.
+            PumpStatus.setReservoir(recentData.reservoirRemainingUnits > 0 ? recentData.reservoirRemainingUnits : -1);
+            PumpStatus.setBattery(recentData.pumpBatteryLevelPercent > 0 ? recentData.pumpBatteryLevelPercent : -1);
+            if (recentData.activeInsulin != null && recentData.activeInsulin.amount != null)
                 PumpStatus.setBolusIoB(recentData.activeInsulin.amount);
             PumpStatus.syncUpdate();
         }
-		
+
         // LAST ALARM -> NOTE (only for GC)
         if (Pref.getBooleanDefaultFalse("clfollow_download_notifications")) {
 

@@ -773,6 +773,8 @@ public class BgGraphBuilder {
             addBgReadingValues(simple);
 
             if (!simple) {
+                // Simplera-style alternating hour bands (drawn first, so they stay behind everything else)
+                lines.addAll(hourBandLines());
                 // motion lines
                 if (Pref.getBoolean("motion_tracking_enabled", false) && Pref.getBoolean("plot_motion", false)) {
                     lines.addAll(motionLine());
@@ -2055,6 +2057,51 @@ public class BgGraphBuilder {
         return myLine;
     }
 
+    // Simplera-style alternating shaded hour bands on the main graph
+    private List<Line> hourBandLines() {
+        final List<Line> bands = new ArrayList<>();
+        try {
+            final int bg = getCol(X.color_home_chart_background);
+            // slightly lighter than the graph background (8% towards white)
+            final int bandColor = Color.rgb(
+                    Color.red(bg) + (int) ((255 - Color.red(bg)) * 0.08),
+                    Color.green(bg) + (int) ((255 - Color.green(bg)) * 0.08),
+                    Color.blue(bg) + (int) ((255 - Color.blue(bg)) * 0.08));
+            final float top = (float) defaultMaxY;
+            final long hourMs = Constants.HOUR_IN_MS;
+            final long from = (long) (start_time * FUZZER);
+            final long to = (long) (end_time * FUZZER) + (long) predictivehours * hourMs;
+
+            final GregorianCalendar calendar = new GregorianCalendar();
+            calendar.setTimeInMillis(from);
+            calendar.set(Calendar.MINUTE, 0);
+            calendar.set(Calendar.SECOND, 0);
+            calendar.set(Calendar.MILLISECOND, 0);
+
+            while (calendar.getTimeInMillis() < to) {
+                final long hourStart = calendar.getTimeInMillis();
+                // shade every other hour, based on hour of day so bands don't jump while scrolling
+                if (calendar.get(Calendar.HOUR_OF_DAY) % 2 == 0) {
+                    final List<PointValue> values = new ArrayList<>();
+                    values.add(new HPointValue((double) (Math.max(hourStart, from) / FUZZER), top));
+                    values.add(new HPointValue((double) (Math.min(hourStart + hourMs, to) / FUZZER), top));
+                    final Line band = new Line(values);
+                    band.setHasPoints(false);
+                    band.setHasLines(true);
+                    band.setStrokeWidth(1);
+                    band.setColor(bandColor);
+                    band.setFilled(true);
+                    band.setAreaTransparency(255);
+                    bands.add(band);
+                }
+                calendar.add(Calendar.HOUR, 1);
+            }
+        } catch (Exception e) {
+            UserError.Log.e(TAG, "Error creating hour bands: " + e);
+        }
+        return bands;
+    }
+
     public Line highLine() {
         List<PointValue> highLineValues = new ArrayList<PointValue>();
         highLineValues.add(new HPointValue((double) start_time, (float) highMark));
@@ -2086,7 +2133,7 @@ public class BgGraphBuilder {
         lowLine.setAreaTransparency(50);
         lowLine.setColor(getCol(X.color_low_values));
         lowLine.setStrokeWidth(1);
-        lowLine.setFilled(true);
+        lowLine.setFilled(false);
         return lowLine;
     }
 
@@ -2099,7 +2146,7 @@ public class BgGraphBuilder {
         lowLine.setAreaTransparency(40);
         lowLine.setColor(ChartUtils.darkenColor(ChartUtils.darkenColor(ChartUtils.darkenColor(getCol(X.color_low_values)))));
         lowLine.setStrokeWidth(1);
-        lowLine.setFilled(true);
+        lowLine.setFilled(false);
         return lowLine;
     }
 

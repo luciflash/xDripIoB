@@ -2097,6 +2097,11 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
         chart.setOnValueTouchListener(bgGraphBuilder.getOnValueSelectTooltipListener(mActivity));
 
         previewChart.setBackgroundColor(getCol(X.color_home_chart_background));
+        // header (toolbar + glucose value area) follows the main graph background colour
+        final View homeMainColumn = findViewById(R.id.home_main_column);
+        if (homeMainColumn != null) {
+            homeMainColumn.setBackgroundColor(getCol(X.color_home_chart_background));
+        }
         previewChart.setZoomType(ZoomType.HORIZONTAL);
         previewChart.setLineChartData(bgGraphBuilder.previewLineData(chart.getLineChartData()));
         previewChart.setViewportCalculationEnabled(true);
