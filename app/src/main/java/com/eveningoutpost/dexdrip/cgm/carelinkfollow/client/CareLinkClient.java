@@ -19,6 +19,7 @@ import com.eveningoutpost.dexdrip.cgm.carelinkfollow.message.RecentUploads;
 import com.eveningoutpost.dexdrip.cgm.carelinkfollow.message.SensorGlucose;
 import com.eveningoutpost.dexdrip.cgm.carelinkfollow.message.User;
 import com.eveningoutpost.dexdrip.models.JoH;
+import com.eveningoutpost.dexdrip.models.UserError;
 import com.eveningoutpost.dexdrip.utilitymodels.OkHttpWrapper;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -50,6 +51,7 @@ import okhttp3.Response;
  * - API client for communication with CareLink
  */
 public class CareLinkClient {
+    private static final String TAG = "CareLinkClient";
     protected String carelinkUsername;
     protected String carelinkPassword;
     protected String carelinkCountry;
@@ -224,17 +226,51 @@ public class CareLinkClient {
         if (getAuthentication() == null)
             return null;
 
+        logSessionDiagnostics(patientUsername);
+
         // 7xxG
-        if (this.useConnectDisplayMessageData(patientUsername))
+        if (this.useConnectDisplayMessageData(patientUsername)) {
+            UserError.Log.d(TAG, "Data path: ConnectDisplayMessage (BLE / Simplera / CC)");
             return this.getConnectDisplayMessage(this.sessionProfile.username, this.sessionUser.getUserRole(), patientUsername,
                     sessionCountrySettings.blePereodicDataEndpoint);
+        }
             // Guardian + multi
-        else if (this.sessionM2MEnabled)
+        else if (this.sessionM2MEnabled) {
+            UserError.Log.d(TAG, "Data path: M2M patient data");
             return this.getM2MPatientData(patientUsername);
+        }
             // Guardian + single
-        else
+        else {
+            UserError.Log.d(TAG, "Data path: last 24 hours");
             return this.getLast24Hours();
+        }
 
+    }
+
+    // Diagnostics: account role, multi-follow and the device family of each followed patient
+    private void logSessionDiagnostics(String patientUsername) {
+        try {
+            final StringBuilder sb = new StringBuilder();
+            sb.append("Care partner: ").append(this.sessionUser != null && this.sessionUser.isCarePartner());
+            sb.append(", M2M: ").append(this.sessionM2MEnabled);
+            sb.append(", patient: ").append(patientUsername);
+            if (this.sessionPatients != null) {
+                for (Patient p : this.sessionPatients) {
+                    if (p == null) continue;
+                    sb.append(" | ").append(p.username)
+                            .append(" family=").append(p.lastDeviceFamily)
+                            .append(" status=").append(p.status);
+                }
+            } else {
+                sb.append(" | patients: null");
+            }
+            if (this.sessionMonitorData != null) {
+                sb.append(" | monitor family: ").append(this.sessionMonitorData.deviceFamily);
+            }
+            UserError.Log.d(TAG, sb.toString());
+        } catch (Exception e) {
+            UserError.Log.e(TAG, "Diagnostics error: " + e);
+        }
     }
 
     //Determine default patient
