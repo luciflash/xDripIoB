@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.TimeZone;
 import java.util.UUID;
 
 import static com.eveningoutpost.dexdrip.models.BgReading.SPECIAL_FOLLOWER_PLACEHOLDER;
@@ -63,7 +64,7 @@ public class CareLinkDataProcessor {
         int insulinMarkers = 0;
         if (recentData.markers != null) {
             for (Marker m : recentData.markers) {
-                if (m != null && Marker.MARKER_TYPE_INSULIN.equals(m.type)) insulinMarkers++;
+                if (m != null && m.isInsulin()) insulinMarkers++;
             }
         }
         UserError.Log.d(TAG, "Device family: " + recentData.getDeviceFamily()
@@ -186,7 +187,7 @@ public class CareLinkDataProcessor {
                         }
 
                         //INSULIN, MEAL => Treatment
-                    } else if ((marker.type.equals(Marker.MARKER_TYPE_INSULIN) && Pref.getBooleanDefaultFalse("clfollow_download_boluses"))
+                    } else if ((marker.isInsulin() && Pref.getBooleanDefaultFalse("clfollow_download_boluses"))
                             || (marker.type.equals(Marker.MARKER_TYPE_MEAL) && Pref.getBooleanDefaultFalse("clfollow_download_meals"))) {
 
                         //insulin, meal only for pumps and cgm (cgm = Simplera, cc = MiniMed Go / Instinct; no value in case of Guardian CGM)
@@ -195,10 +196,24 @@ public class CareLinkDataProcessor {
                             Treatments t;
                             double carbs = 0;
                             double insulin = 0;
+                            long treatmentTime = marker.getDate().getTime();
+
+                            //Pen dose: skip priming shots, times are local wall-clock time
+                            if (marker.isPenDose()) {
+                                if (marker.isPenPrime()) {
+                                    UserError.Log.d(TAG, "Skipping pen priming dose at " + marker.getDate());
+                                    continue;
+                                }
+                                treatmentTime = penDoseTime(marker, recentData);
+                                if (treatmentTime > System.currentTimeMillis() + 5 * 60 * 1000) {
+                                    UserError.Log.d(TAG, "Skipping pen dose in future: " + new Date(treatmentTime));
+                                    continue;
+                                }
+                            }
 
                             //Extract treament infos (carbs, insulin)
                             //Insulin
-                            if (marker.type.equals(Marker.MARKER_TYPE_INSULIN)) {
+                            if (marker.isInsulin()) {
                                 carbs = 0;
                                 if (marker.getInsulinAmount() != null) {
                                     insulin = marker.getInsulinAmount();
@@ -216,8 +231,8 @@ public class CareLinkDataProcessor {
                             }
 
                             //new Treatment
-                            if (newTreatment(carbs, insulin, marker.getDate().getTime())) {
-                                t = Treatments.create(carbs, insulin, marker.getDate().getTime());
+                            if (newTreatment(carbs, insulin, treatmentTime)) {
+                                t = Treatments.create(carbs, insulin, treatmentTime);
                                 if (t != null) {
                                     t.enteredBy = SOURCE_CARELINK_FOLLOW;
                                     t.save();
@@ -369,4 +384,20 @@ public class CareLinkDataProcessor {
                 + String.format("%.0f", treatments.carbs) + "g ";
     }
 
+
+    // CareLink sends pen dose times as local wall-clock time without a zone (e.g. "2026-11-29T09:45:04"),
+    // which the JSON adapter parses as UTC. Re-interpret it in the patient's time zone.
+    private static long penDoseTime(Marker marker, RecentData recentData) {
+        final Date parsed = marker.displayTime != null ? marker.displayTime : marker.getDate();
+        TimeZone zone = TimeZone.getDefault();
+        if (recentData.clientTimeZoneName != null) {
+            final TimeZone patientZone = TimeZone.getTimeZone(recentData.clientTimeZoneName);
+            // getTimeZone() falls back to GMT for unknown ids
+            if (!"GMT".equals(patientZone.getID()) || recentData.clientTimeZoneName.equals("GMT")) {
+                zone = patientZone;
+            }
+        }
+        final long wallClock = parsed.getTime();
+        return wallClock - zone.getOffset(wallClock - zone.getOffset(wallClock));
+    }
 }

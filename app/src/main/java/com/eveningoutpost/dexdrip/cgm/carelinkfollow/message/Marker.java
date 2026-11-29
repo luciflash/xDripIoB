@@ -15,6 +15,8 @@ public class Marker {
     public static final String MARKER_TYPE_BG_READING = "BG_READING";
     public static final String MARKER_TYPE_BG = "BG";
     public static final String MARKER_TYPE_INSULIN = "INSULIN";
+    public static final String MARKER_TYPE_INPEN_BOLUS = "INPEN_BOLUS";
+    public static final String DOSE_TYPE_PRIME = "PRIME";
     public static final String MARKER_TYPE_AUTO_BASAL = "AUTO_BASAL_DELIVERY";
     public static final String MARKER_TYPE_AUTO_MODE_STATUS = "AUTO_MODE_STATUS";
 
@@ -23,6 +25,20 @@ public class Marker {
             return false;
         else
             return (type.equals(MARKER_TYPE_BG_READING) || type.equals(MARKER_TYPE_CALIBRATION) || type.equals(MARKER_TYPE_BG));
+    }
+
+    // pump bolus (INSULIN) or smart pen dose (INPEN_BOLUS, e.g. InPen with MiniMed Go / Simplera app)
+    public boolean isInsulin() {
+        return MARKER_TYPE_INSULIN.equals(type) || MARKER_TYPE_INPEN_BOLUS.equals(type);
+    }
+
+    public boolean isPenDose() {
+        return MARKER_TYPE_INPEN_BOLUS.equals(type);
+    }
+
+    // pen priming shot ("air shot"): not delivered to the body, must not count as insulin
+    public boolean isPenPrime() {
+        return data != null && data.dataValues != null && DOSE_TYPE_PRIME.equals(data.dataValues.doseType);
     }
 
     public String type;
@@ -65,7 +81,7 @@ public class Marker {
     public Float getInsulinAmount(){
         if(deliveredExtendedAmount != null && deliveredFastAmount != null)
             return deliveredExtendedAmount + deliveredFastAmount;
-        else if(data.dataValues != null && data.dataValues.deliveredFastAmount != null)
+        else if(data != null && data.dataValues != null && data.dataValues.deliveredFastAmount != null)
             return data.dataValues.deliveredFastAmount;
         else if(data != null && data.dataValues != null && data.dataValues.insulinUnits != null)
             try {

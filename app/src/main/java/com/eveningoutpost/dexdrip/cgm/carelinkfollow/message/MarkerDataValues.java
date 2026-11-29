@@ -9,6 +9,7 @@ public class MarkerDataValues {
     public Float maxAutoBasalRate;
     public String insulinType;
     public String insulinUnits;
+    public String doseType;
     public Float  programmedFastAmount;
     public Float deliveredFastAmount;
     public String activationType;
