@@ -194,6 +194,8 @@ import javax.inject.Inject;
 import lecho.lib.hellocharts.gesture.ChartTouchHandler;
 import lecho.lib.hellocharts.gesture.ZoomType;
 import lecho.lib.hellocharts.listener.ViewportChangeListener;
+import lecho.lib.hellocharts.model.Line;
+import lecho.lib.hellocharts.model.LineChartData;
 import lecho.lib.hellocharts.model.Viewport;
 import lecho.lib.hellocharts.view.LineChartView;
 import lecho.lib.hellocharts.view.PreviewLineChartView;
@@ -349,6 +351,7 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         mActivity = this;
+        applySimpleraDefaultsOnce();
 
         if (!xdrip.checkAppContext(getApplicationContext())) {
             toast(gs(R.string.unusual_internal_context_problem__please_report));
@@ -2104,6 +2107,16 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
         }
         previewChart.setZoomType(ZoomType.HORIZONTAL);
         previewChart.setLineChartData(bgGraphBuilder.previewLineData(chart.getLineChartData()));
+        // insulin curves only in the preview chart (cloned above), not on the main glucose graph
+        final LineChartData mainData = chart.getLineChartData();
+        final List<Line> insulinCurves = new ArrayList<>();
+        for (Line line : mainData.getLines()) {
+            if (BgGraphBuilder.TAG_INSULIN_CURVE.equals(line.getTag())) insulinCurves.add(line);
+        }
+        if (!insulinCurves.isEmpty()) {
+            mainData.getLines().removeAll(insulinCurves);
+            chart.setLineChartData(mainData);
+        }
         previewChart.setViewportCalculationEnabled(true);
         previewChart.setViewportChangeListener(new PreviewChartViewportListener());
         chart.setViewportCalculationEnabled(true);
@@ -3875,4 +3888,21 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
         }
 
     }*/
+
+    // One-time switch to the Simplera-like look for this build (user can change everything afterwards)
+    private static void applySimpleraDefaultsOnce() {
+        try {
+            if (Pref.getBooleanDefaultFalse("simplera_defaults_1")) return;
+            if (Pref.getInt("color_home_chart_background", 0xFF212121) == 0xFF212121) {
+                Pref.setInt("color_home_chart_background", 0xFF000000);
+            }
+            Pref.setBoolean("show_graph_grid_glucose", false);
+            Pref.setBoolean("show_recent_average_line", false);
+            Pref.setBoolean("show_full_average_line", false);
+            Pref.setBoolean("simplera_defaults_1", true);
+            ColorCache.invalidateCache();
+        } catch (Exception e) {
+            UserError.Log.e(TAG, "Could not apply Simplera defaults: " + e);
+        }
+    }
 }

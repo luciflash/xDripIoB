@@ -1,5 +1,6 @@
 package com.eveningoutpost.dexdrip.cgm.carelinkfollow;
 
+import com.activeandroid.query.Delete;
 import com.eveningoutpost.dexdrip.Home;
 import com.eveningoutpost.dexdrip.models.BgReading;
 import com.eveningoutpost.dexdrip.models.BloodTest;
@@ -23,7 +24,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
-import java.util.TimeZone;
 import java.util.UUID;
 
 import static com.eveningoutpost.dexdrip.models.BgReading.SPECIAL_FOLLOWER_PLACEHOLDER;
@@ -158,6 +158,18 @@ public class CareLinkDataProcessor {
         }
 
 
+        //One-time cleanup: a previous test build stored pen doses 2 hours too early.
+        //Remove the treatments imported from CareLink once; they are re-imported below with the right time.
+        if (!Pref.getBooleanDefaultFalse("clfollow_pen_time_fix_1")) {
+            try {
+                new Delete().from(Treatments.class).where("enteredBy = ?", SOURCE_CARELINK_FOLLOW).execute();
+                UserError.Log.uel(TAG, "Removed previously imported CareLink treatments (one-time time fix)");
+            } catch (Exception e) {
+                UserError.Log.e(TAG, "Cleanup of CareLink treatments failed: " + e);
+            }
+            Pref.setBoolean("clfollow_pen_time_fix_1", true);
+        }
+
         //MARKERS (if available)
         if (recentData.markers != null) {
 
@@ -198,13 +210,12 @@ public class CareLinkDataProcessor {
                             double insulin = 0;
                             long treatmentTime = marker.getDate().getTime();
 
-                            //Pen dose: skip priming shots, times are local wall-clock time
+                            //Pen dose: skip priming shots; never accept a dose in the future
                             if (marker.isPenDose()) {
                                 if (marker.isPenPrime()) {
                                     UserError.Log.d(TAG, "Skipping pen priming dose at " + marker.getDate());
                                     continue;
                                 }
-                                treatmentTime = penDoseTime(marker, recentData);
                                 if (treatmentTime > System.currentTimeMillis() + 5 * 60 * 1000) {
                                     UserError.Log.d(TAG, "Skipping pen dose in future: " + new Date(treatmentTime));
                                     continue;
@@ -385,17 +396,6 @@ public class CareLinkDataProcessor {
     }
 
 
-    // CareLink sends pen dose times as local wall-clock time without a zone (e.g. "2026-11-29T09:45:04"),
-    // which the JSON adapter parses as UTC. Re-interpret it in the patient's time zone.
-    private static long penDoseTime(Marker marker, RecentData recentData) {
-        final Date parsed = marker.displayTime != null ? marker.displayTime : marker.getDate();
-        TimeZone zone = TimeZone.getDefault();
-        if (recentData.clientTimeZoneName != null) {
-            final TimeZone patientZone = TimeZone.getTimeZone(recentData.clientTimeZoneName);
-            // getTimeZone() falls back to GMT for unknown ids
-            if (!"GMT".equals(patientZone.getID()) || recentData.clientTimeZoneName.equals("GMT")) {
-                zone = patientZone;
-            }
         }
         final long wallClock = parsed.getTime();
         return wallClock - zone.getOffset(wallClock - zone.getOffset(wallClock));

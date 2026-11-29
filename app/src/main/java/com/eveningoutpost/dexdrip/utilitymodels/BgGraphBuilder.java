@@ -1080,6 +1080,7 @@ public class BgGraphBuilder {
 
             // insulin on board
             lines[2] = new Line(iobValues);
+            lines[2].setTag(TAG_INSULIN_CURVE);
             lines[2].setColor(getCol(X.color_treatment));
             // need splitter for cubics
             lines[2].setHasLines(true);
@@ -1094,6 +1095,7 @@ public class BgGraphBuilder {
 
             // iactivity on board
             lines[3] = new Line(activityValues);
+            lines[3].setTag(TAG_INSULIN_CURVE);
             lines[3].setColor(getCol(X.color_treatment_dark));
             lines[3].setHasLines(false);
             lines[3].setCubic(false);
@@ -2057,12 +2059,15 @@ public class BgGraphBuilder {
         return myLine;
     }
 
+    // insulin on board / activity curves: shown in the small preview chart, not on the glucose graph
+    public static final String TAG_INSULIN_CURVE = "insulin_curve";
+
     // Simplera-style alternating shaded hour bands on the main graph
     private List<Line> hourBandLines() {
         final List<Line> bands = new ArrayList<>();
         try {
             // translucent white: lightens any background slightly and lets grid lines show through
-            final int bandAlpha = 22;
+            final int bandAlpha = 10;
             final int bandColor = Color.argb(bandAlpha, 255, 255, 255);
             final float top = (float) defaultMaxY;
             final long hourMs = Constants.HOUR_IN_MS;
