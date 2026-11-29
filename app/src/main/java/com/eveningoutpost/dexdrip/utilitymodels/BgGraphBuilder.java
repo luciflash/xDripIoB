@@ -2061,12 +2061,9 @@ public class BgGraphBuilder {
     private List<Line> hourBandLines() {
         final List<Line> bands = new ArrayList<>();
         try {
-            final int bg = getCol(X.color_home_chart_background);
-            // slightly lighter than the graph background (8% towards white)
-            final int bandColor = Color.rgb(
-                    Color.red(bg) + (int) ((255 - Color.red(bg)) * 0.08),
-                    Color.green(bg) + (int) ((255 - Color.green(bg)) * 0.08),
-                    Color.blue(bg) + (int) ((255 - Color.blue(bg)) * 0.08));
+            // translucent white: lightens any background slightly and lets grid lines show through
+            final int bandAlpha = 22;
+            final int bandColor = Color.argb(bandAlpha, 255, 255, 255);
             final float top = (float) defaultMaxY;
             final long hourMs = Constants.HOUR_IN_MS;
             final long from = (long) (start_time * FUZZER);
@@ -2091,7 +2088,7 @@ public class BgGraphBuilder {
                     band.setStrokeWidth(1);
                     band.setColor(bandColor);
                     band.setFilled(true);
-                    band.setAreaTransparency(255);
+                    band.setAreaTransparency(bandAlpha);
                     bands.add(band);
                 }
                 calendar.add(Calendar.HOUR, 1);
