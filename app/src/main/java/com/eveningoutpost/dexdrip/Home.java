@@ -3892,15 +3892,24 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
     // One-time switch to the Simplera-like look for this build (user can change everything afterwards)
     private static void applySimpleraDefaultsOnce() {
         try {
-            if (Pref.getBooleanDefaultFalse("simplera_defaults_1")) return;
-            if (Pref.getInt("color_home_chart_background", 0xFF212121) == 0xFF212121) {
-                Pref.setInt("color_home_chart_background", 0xFF000000);
+            if (!Pref.getBooleanDefaultFalse("simplera_defaults_1")) {
+                if (Pref.getInt("color_home_chart_background", 0xFF212121) == 0xFF212121) {
+                    Pref.setInt("color_home_chart_background", 0xFF000000);
+                }
+                Pref.setBoolean("show_graph_grid_glucose", false);
+                Pref.setBoolean("show_recent_average_line", false);
+                Pref.setBoolean("show_full_average_line", false);
+                Pref.setBoolean("simplera_defaults_1", true);
+                ColorCache.invalidateCache();
             }
-            Pref.setBoolean("show_graph_grid_glucose", false);
-            Pref.setBoolean("show_recent_average_line", false);
-            Pref.setBoolean("show_full_average_line", false);
-            Pref.setBoolean("simplera_defaults_1", true);
-            ColorCache.invalidateCache();
+            if (!Pref.getBooleanDefaultFalse("simplera_defaults_2")) {
+                Pref.setBoolean("auto_y_pan", false);           // fixed Y axis: no vertical scrolling of the graph
+                Pref.setBoolean("show_graph_grid_time", false); // hours are shown by the shaded bands only
+                // CareLink follower works over the internet: xDrip should not switch Bluetooth on or reset it
+                Pref.setBoolean("automatically_turn_bluetooth_on", false);
+                Pref.setBoolean("bluetooth_watchdog", false);
+                Pref.setBoolean("simplera_defaults_2", true);
+            }
         } catch (Exception e) {
             UserError.Log.e(TAG, "Could not apply Simplera defaults: " + e);
         }

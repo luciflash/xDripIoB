@@ -1809,7 +1809,7 @@ public class BgGraphBuilder {
                         // could not get a bg reading
                     }
 
-                    final double iobscale = 1 * bgScale;
+                    final double iobscale = 0.5 * bgScale; // half height: insulin curve is drawn in the small preview chart
                     final double cobscale = 0.2 * bgScale;
                     final double initial_predicted_bg = predictedbg;
                     final double relaxed_predicted_bg_limit = initial_predicted_bg * 1.20;
@@ -1844,7 +1844,7 @@ public class BgGraphBuilder {
                                     yPosition = clampNonGlucoseY(yPosition + windowBottomOffset);
                                     PointValue pv = new HPointValue((double) fuzzed_timestamp, yPosition);
                                     iobValues.add(pv);
-                                    double activityheight = iob.jActivity * 3; // currently scaled by profile
+                                    double activityheight = iob.jActivity * 1.5; // currently scaled by profile, half height like the iob curve
                                     if (activityheight > cob_insulin_max_draw_value)
                                         activityheight = cob_insulin_max_draw_value;
                                     yPosition = (float) activityheight;
