@@ -395,9 +395,4 @@ public class CareLinkDataProcessor {
                 + String.format("%.0f", treatments.carbs) + "g ";
     }
 
-
-        }
-        final long wallClock = parsed.getTime();
-        return wallClock - zone.getOffset(wallClock - zone.getOffset(wallClock));
-    }
 }
