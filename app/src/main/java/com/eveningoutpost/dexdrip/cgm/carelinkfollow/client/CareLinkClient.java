@@ -23,7 +23,9 @@ import com.eveningoutpost.dexdrip.models.UserError;
 import com.eveningoutpost.dexdrip.utilitymodels.OkHttpWrapper;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -245,6 +247,41 @@ public class CareLinkClient {
             return this.getLast24Hours();
         }
 
+    }
+
+    // Diagnostics: which fields CareLink sends in patientData (to find where pen doses are)
+    private void logPatientDataStructure(String json) {
+        try {
+            final JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+            if (!root.has("patientData") || !root.get("patientData").isJsonObject()) {
+                UserError.Log.d(TAG, "patientData missing; root keys: " + root.keySet());
+                return;
+            }
+            final JsonObject pd = root.getAsJsonObject("patientData");
+            final StringBuilder keys = new StringBuilder("patientData keys:");
+            for (Map.Entry<String, JsonElement> e : pd.entrySet()) {
+                keys.append(' ').append(e.getKey());
+                if (e.getValue().isJsonArray()) keys.append('[').append(e.getValue().getAsJsonArray().size()).append(']');
+            }
+            UserError.Log.d(TAG, keys.toString());
+            if (pd.has("markers") && pd.get("markers").isJsonArray()) {
+                for (JsonElement m : pd.getAsJsonArray("markers")) {
+                    UserError.Log.d(TAG, "marker: " + truncate(m.toString(), 400));
+                }
+            }
+            for (Map.Entry<String, JsonElement> e : pd.entrySet()) {
+                final String k = e.getKey().toLowerCase();
+                if ((k.contains("insulin") || k.contains("bolus") || k.contains("pen") || k.contains("dose")) && !k.equals("markers")) {
+                    UserError.Log.d(TAG, e.getKey() + ": " + truncate(e.getValue().toString(), 600));
+                }
+            }
+        } catch (Exception e) {
+            UserError.Log.e(TAG, "Structure diagnostics error: " + e);
+        }
+    }
+
+    private static String truncate(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max) + "...";
     }
 
     // Diagnostics: account role, multi-follow and the device family of each followed patient
@@ -816,6 +853,7 @@ public class CareLinkClient {
                         responseString = response.body().string();
                         data = new GsonBuilder().create().fromJson(responseString, dataClass);
                         this.lastDataSuccess = true;
+                        if (dataClass == DisplayMessage.class) logPatientDataStructure(responseString);
                     } catch (Exception e) {
                         lastErrorMessage = e.getClass().getSimpleName() + ":" + e.getMessage();
                     }
